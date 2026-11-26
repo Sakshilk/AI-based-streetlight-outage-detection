@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streetlight Detection — Unlit & Lit Results</title>
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #11192d;
+      --bg-card: #0d1322;
+      --border: #1e2a44;
+      --text-main: #e6edf7;
+      --text-muted: #7f90ad;
+      --unlit-red: #fca5a5;
+      --lit-green: #6ee7b7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      padding: 20px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .back-link {
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .media-box img,
+    .media-box video {
+      max-width: 100%;
+      max-height: 75vh;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .counts {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .unlit { color: var(--unlit-red); }
+    .lit { color: var(--lit-green); }
+
+    h3 {
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    ul {
+      list-style: none;
+      margin-bottom: 18px;
+    }
+
+    li {
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .muted {
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1 id="page-title">Streetlight Detection Results</h1>
+    <a class="back-link" href="/">← Back to Map Dashboard</a>
+  </div>
+
+  <div class="grid">
+    <div class="panel media-box" id="media-container">
+      <p class="muted">No detection payload found. Upload an image or video from the dashboard.</p>
+    </div>
+
+    <div class="panel">
+      <div class="counts">
+        <div class="pill unlit">🔴 Unlit Streetlights: <span id="unlit-count">0</span></div>
+        <div class="pill lit">🟢 Lit Streetlights: <span id="lit-count">0</span></div>
+      </div>
+
+      <h3 class="unlit">Unlit Streetlights</h3>
+      <ul id="unlit-list"></ul>
+
+      <h3 class="lit">Lit Streetlights</h3>
+      <ul id="lit-list"></ul>
+    </div>
+  </div>
+
+  <script>
+    let payload = null;
+    try {
+      const raw = sessionStorage.getItem("streetlight_detection_result") || window.name || "null";
+      payload = JSON.parse(raw);
+    } catch (_e) {
+      payload = null;
+    }
+
+    if (payload && payload.output_url) {
+      document.getElementById("page-title").textContent =
+        `Detection Results — ${payload.filename || "Uploaded Media"}`;
+      document.getElementById("unlit-count").textContent = payload.unlit_count ?? 0;
+      document.getElementById("lit-count").textContent = payload.lit_count ?? 0;
+
+      const mediaBox = document.getElementById("media-container");
+      if (payload.media_type === "video") {
+        mediaBox.innerHTML = `<video src="${payload.output_url}" controls autoplay></video>`;
+      } else {
+        mediaBox.innerHTML = `<img src="${payload.output_url}?t=${Date.now()}" alt="Detected Streetlights" />`;
+      }
+
+      const renderList = (elId, items, emptyText) => {
+        const ul = document.getElementById(elId);
+        if (!Array.isArray(items) || items.length === 0) {
+          ul.innerHTML = `<li class="muted">${emptyText}</li>`;
+          return;
+        }
+        ul.innerHTML = items.map(item => {
+          const conf = item.confidence != null ? ` · Conf: ${Math.round(Number(item.confidence) * 100)}%` : "";
+          const box = Array.isArray(item.bbox) ? ` · [${item.bbox.join(", ")}]` : "";
+          return `<li><strong>#${item.id}</strong> — ${item.label || item.state}${conf}${box}</li>`;
+        }).join("");
+      };
+
+      renderList("unlit-list", payload.unlit_streetlights, "No unlit streetlights detected.");
+      renderList("lit-list", payload.lit_streetlights, "No lit streetlights detected.");
+    }
+  </script>
+</body>
+</html>

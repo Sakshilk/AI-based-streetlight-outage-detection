@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streetlight Outage Monitor</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #0d1322;
+      --bg-card: #11192d;
+      --bg-card-active: #16223d;
+      --border: #1e2a44;
+      --text-main: #e6edf7;
+      --text-muted: #7f90ad;
+      --accent-blue: #2563eb;
+      --accent-blue-hover: #1d4ed8;
+      --active-red: #ef4444;
+      --repair-amber: #f59e0b;
+      --resolved-green: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stats-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .stat-pill strong {
+      font-size: 15px;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    select, button, .upload-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.primary, .upload-btn.primary {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      font-weight: 600;
+    }
+
+    button.primary:hover, .upload-btn.primary:hover {
+      background: var(--accent-blue-hover);
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .count-badge {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .ticket-list {
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ticket-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .ticket-card:hover,
+    .ticket-card.selected {
+      background: var(--bg-card-active);
+      border-color: #3b82f6;
+    }
+
+    .ticket-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .ticket-id {
+      font-weight: 700;
+      font-size: 14px;
+    }
+
+    .status-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .status-Active {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .status-In\ Repair {
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .status-Resolved {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .ticket-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .map-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 400px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+    }
+
+    #map .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(95%);
+    }
+
+    .map-legend {
+      position: absolute;
+      right: 16px;
+      bottom: 24px;
+      z-index: 500;
+      background: rgba(13, 19, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">💡</div>
+        <div>
+          <div class="brand-title">Streetlight Outage Monitor</div>
+          <div class="brand-sub">AI Dashcam · Geospatial Maintenance Portal</div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-pill"><span>📊 TOTAL</span> <strong id="stat-total">0</strong></div>
+        <div class="stat-pill"><span>🔴 ACTIVE</span> <strong id="stat-active">0</strong></div>
+        <div class="stat-pill"><span>🔧 IN REPAIR</span> <strong id="stat-repair">0</strong></div>
+        <div class="stat-pill"><span>✅ RESOLVED</span> <strong id="stat-resolved">0</strong></div>
+      </div>
+
+      <div class="controls-row">
+        <select id="status-filter" aria-label="Filter by Status">
+          <option value="ALL">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="In Repair">In Repair</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+
+        <select id="severity-filter" aria-label="Filter by Severity">
+          <option value="ALL">All Severities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+
+        <label class="upload-btn primary" for="upload-media-input">
+          ⬆ Upload Media
+          <input
+            id="upload-media-input"
+            type="file"
+            name="file"
+            accept="image/*,video/*"
+            hidden
+          />
+        </label>
+
+        <button class="primary" id="refresh-btn" type="button">↻ Refresh</button>
+        <span class="live-badge">● LIVE</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <span>Outage Tickets</span>
+          <span class="count-badge" id="ticket-count">0</span>
+        </div>
+        <div class="ticket-list" id="ticket-list"></div>
+      </aside>
+
+      <section class="map-wrapper">
+        <div id="map"></div>
+        <div class="map-legend">
+          <div class="legend-item"><span class="dot" style="background: var(--active-red);"></span> Active</div>
+          <div class="legend-item"><span class="dot" style="background: var(--repair-amber);"></span> In Repair</div>
+          <div class="legend-item"><span class="dot" style="background: var(--resolved-green);"></span> Resolved</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    const DEFAULT_CENTER = [12.9762, 77.5990];
+    const map = L.map("map").setView(DEFAULT_CENTER, 15);
+
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const markersLayer = L.layerGroup().addTo(map);
+    const markerById = new Map();
+    let allOutages = [];
+    let selectedId = null;
+
+    const STATUS_COLORS = {
+      "Active": "#ef4444",
+      "In Repair": "#f59e0b",
+      "Resolved": "#10b981"
+    };
+
+    function normalizeRecord(row, idx) {
+      return {
+        id: row.id ?? row.ticket_id ?? (idx + 1),
+        status: row.status ?? "Active",
+        severity: row.severity ?? "Medium",
+        confidence: Math.round((row.confidence ?? 0.75) > 1 ? (row.confidence ?? 75) : ((row.confidence ?? 0.75) * 100)),
+        detections: row.detections ?? row.verified_count ?? 1,
+        lat: Number(row.lat ?? row.latitude ?? DEFAULT_CENTER[0]),
+        lng: Number(row.lng ?? row.longitude ?? DEFAULT_CENTER[1]),
+        age: row.age ?? row.time_ago ?? "recent"
+      };
+    }
+
+    async function loadOutages() {
+      try {
+        const res = await fetch("/api/outages");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        const rows = Array.isArray(payload) ? payload : (payload.outages || payload.data || []);
+        allOutages = rows.map(normalizeRecord);
+      } catch (_err) {
+        allOutages = [];
+      }
+      updateStats(allOutages);
+      renderFiltered();
+    }
+
+    function updateStats(items) {
+      document.getElementById("stat-total").textContent = items.length;
+      document.getElementById("stat-active").textContent = items.filter(i => i.status === "Active").length;
+      document.getElementById("stat-repair").textContent = items.filter(i => i.status === "In Repair").length;
+      document.getElementById("stat-resolved").textContent = items.filter(i => i.status === "Resolved").length;
+    }
+
+    function getFilteredItems() {
+      const statusVal = document.getElementById("status-filter").value;
+      const severityVal = document.getElementById("severity-filter").value;
+      return allOutages.filter(item => {
+        const matchStatus = statusVal === "ALL" || item.status === statusVal;
+        const matchSeverity = severityVal === "ALL" || item.severity === severityVal;
+        return matchStatus && matchSeverity;
+      });
+    }
+
+    function renderFiltered() {
+      const items = getFilteredItems();
+      renderTickets(items);
+      renderMarkers(items);
+    }
+
+    function renderTickets(items) {
+      const listEl = document.getElementById("ticket-list");
+      document.getElementById("ticket-count").textContent = items.length;
+      listEl.innerHTML = "";
+
+      items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = `ticket-card ${selectedId === item.id ? "selected" : ""}`;
+        card.innerHTML = `
+          <div class="ticket-top">
+            <span class="ticket-id">Ticket #${item.id}</span>
+            <span class="status-tag status-${item.status}">${item.status}</span>
+          </div>
+          <div class="ticket-meta">
+            Severity: <strong>${item.severity}</strong> · Conf: ${item.confidence}%<br />
+            Verified ${item.detections}× · ${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}<br />
+            <span>${item.age}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => selectTicket(item, true));
+        listEl.appendChild(card);
+      });
+    }
+
+    function renderMarkers(items) {
+      markersLayer.clearLayers();
+      markerById.clear();
+
+      const coords = [];
+      items.forEach(item => {
+        if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+        const color = STATUS_COLORS[item.status] || "#ef4444";
+        const marker = L.circleMarker([item.lat, item.lng], {
+          radius: 7,
+          color: "#ffffff",
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: 0.92
+        });
+
+        marker.bindPopup(`
+          <strong>Ticket #${item.id}</strong><br />
+          Status: ${item.status}<br />
+          Severity: ${item.severity} (${item.confidence}%)<br />
+          Coords: ${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}
+        `);
+
+        marker.on("click", () => selectTicket(item, false));
+        marker.addTo(markersLayer);
+        markerById.set(item.id, marker);
+        coords.push([item.lat, item.lng]);
+      });
+
+      if (coords.length > 0 && selectedId === null) {
+        map.fitBounds(coords, { padding: [30, 30], maxZoom: 16 });
+      }
+    }
+
+    function selectTicket(item, panMap) {
+      selectedId = item.id;
+      renderTickets(getFilteredItems());
+      const marker = markerById.get(item.id);
+      if (panMap && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+        map.setView([item.lat, item.lng], 17);
+      }
+      if (marker) {
+        marker.openPopup();
+      }
+    }
+
+    const uploadInput = document.getElementById("upload-media-input");
+    uploadInput.addEventListener("change", async () => {
+      const file = uploadInput.files[0];
+      if (!file) return;
+
+      const resultTab = window.open("", "_blank");
+      if (resultTab) {
+        resultTab.document.write(`
+          <!DOCTYPE html>
+          <html lang="en">
+          <head><meta charset="UTF-8" /><title>Streetlight Detection — Processing</title></head>
+          <body style="background:#090d16;color:#e6edf7;font-family:sans-serif;padding:24px;">
+            <h2>Analyzing ${file.name}...</h2>
+            <p style="color:#7f90ad;">Detecting unlit and lit streetlights.</p>
+          </body>
+          </html>
+        `);
+        resultTab.document.close();
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      try {
+        const res = await fetch("/api/detect-media", { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        if (resultTab) {
+          resultTab.name = JSON.stringify(data);
+          resultTab.location.href = "/detection-view";
+        }
+        loadOutages();
+      } catch (err) {
+        if (resultTab) {
+          resultTab.document.body.innerHTML = `
+            <h2 style="color:#ef4444;">Detection Failed</h2>
+            <p>${err.message}</p>
+          `;
+        } else {
+          alert(`Detection failed: ${err.message}`);
+        }
+      } finally {
+        uploadInput.value = "";
+      }
+    });
+
+    document.getElementById("status-filter").addEventListener("change", renderFiltered);
+    document.getElementById("severity-filter").addEventListener("change", renderFiltered);
+    document.getElementById("refresh-btn").addEventListener("click", loadOutages);
+
+    window.addEventListener("load", () => {
+      map.invalidateSize();
+      loadOutages();
+    });
+  </script>
+</body>
+</html>

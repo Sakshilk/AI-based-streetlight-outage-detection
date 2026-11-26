@@ -1,0 +1,9 @@
+ultralytics
+opencv-python
+flask
+flask-sqlalchemy
+roboflow
+python-dotenv
+numpy
+pandas
+requests

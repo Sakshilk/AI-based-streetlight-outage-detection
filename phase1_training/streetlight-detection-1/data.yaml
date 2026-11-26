@@ -1,0 +1,13 @@
+names:
+- Not Working
+- Working
+nc: 2
+roboflow:
+  license: CC BY 4.0
+  project: streetlight-detection-8iznv
+  url: https://universe.roboflow.com/ashishs-workspace-f43gs/streetlight-detection-8iznv/dataset/1
+  version: 1
+  workspace: ashishs-workspace-f43gs
+test: ../test/images
+train: ../train/images
+val: ../valid/images
